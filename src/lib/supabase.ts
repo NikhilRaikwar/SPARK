@@ -49,3 +49,17 @@ export interface Swipe {
   direction: "left" | "right" | "super";
   created_at: string;
 }
+
+export interface Notification {
+  id: string;
+  user_id: string;
+  from_user_id: string | null;
+  type: "like" | "match" | "intent" | "message";
+  title: string;
+  message: string | null;
+  related_match_id: string | null;
+  related_intent_id: string | null;
+  read: boolean;
+  created_at: string;
+  updated_at: string;
+}

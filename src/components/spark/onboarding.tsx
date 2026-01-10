@@ -21,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useSpark } from "@/context/spark-context";
+import { usePrivyMovement } from "@/hooks/use-privy-movement";
 import {
   INTEREST_OPTIONS,
   PERSONALITY_QUESTIONS,
@@ -42,7 +43,8 @@ const SAMPLE_PHOTOS = [
 ];
 
 export function Onboarding() {
-  const { updateProfile } = useSpark();
+  const { updateProfile, createProfile } = useSpark();
+  const { address } = usePrivyMovement();
   const [currentStep, setCurrentStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -84,6 +86,12 @@ export function Onboarding() {
     });
 
     try {
+      // Ensure profile exists with wallet address
+      if (address) {
+        await createProfile(address);
+      }
+
+      // Update profile with all onboarding data - this makes it immediately available
       await updateProfile({
         name: data.name,
         age: data.age,
@@ -100,6 +108,14 @@ export function Onboarding() {
           | "friendship",
         personality_scores: personalityScores,
         onboarding_complete: true,
+        verified: false,
+      });
+
+      // Profile is now immediately available in database for everyone
+      import("sonner").then(({ toast }) => {
+        toast.success("Profile created successfully!", {
+          description: "Your profile is now live and visible to everyone!",
+        });
       });
     } catch (error) {
       console.error("Failed to complete onboarding:", error);

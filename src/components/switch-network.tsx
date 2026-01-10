@@ -8,7 +8,9 @@ import { toast } from "sonner";
 export function SwitchNetwork() {
   const { network, wallet } = useWallet();
   
-  // Determine current network type - use chain IDs as primary detection
+  // Movement Network Chain IDs
+  // Mainnet: Chain ID 126
+  // Testnet: Chain ID 250 (This app uses Testnet)
   const isMovementMainnet = network?.chainId === 126;
   const isMovementTestnet = network?.chainId === 250;
   const isMovementNetwork = isMovementMainnet || isMovementTestnet;
@@ -55,6 +57,28 @@ export function SwitchNetwork() {
     }
   };
 
+  // This app is configured for Movement Testnet only - don't show mainnet switch option
+  if (isMovementTestnet) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Network Status</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="text-sm">
+            <p className="text-muted-foreground">Current Network:</p>
+            <p className="font-medium text-green-500">
+              ✓ Movement Testnet (Chain ID: 250)
+            </p>
+            <p className="text-xs text-muted-foreground mt-2">
+              You're connected to Movement Testnet. This app uses MOVE tokens from Movement Testnet.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -65,74 +89,32 @@ export function SwitchNetwork() {
           <p className="text-muted-foreground">Current Network:</p>
           <p className="font-medium">
             {isMovementMainnet && "Movement Mainnet (Chain ID: 126)"}
-            {isMovementTestnet && "Movement Testnet (Chain ID: 250)"}
             {!isMovementNetwork && `${network?.name || "Unknown"} (Chain ID: ${network?.chainId})`}
           </p>
-          {!isMovementNetwork && (
-            <p className="text-xs text-orange-500 mt-1">
-              Switch to Movement network to use Movement dApps
-            </p>
-          )}
+          <p className="text-xs text-orange-500 mt-1">
+            This app requires Movement Testnet (Chain ID: 250). Please switch your wallet to Movement Testnet.
+          </p>
         </div>
         
         {isNightly ? (
-          <div className="flex flex-col gap-2">
-            {/* If not on Movement network, show both buttons */}
-            {!isMovementNetwork ? (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={() => handleSwitchNetwork("mainnet")}
-                  className="w-full"
-                >
-                  Switch to Movement Mainnet
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleSwitchNetwork("testnet")}
-                  className="w-full"
-                >
-                  Switch to Movement Testnet
-                </Button>
-              </>
-            ) : (
-              <>
-                {/* Show Mainnet button if on Movement testnet */}
-                {isMovementTestnet && (
-                  <Button
-                    variant="outline"
-                    onClick={() => handleSwitchNetwork("mainnet")}
-                    className="w-full"
-                  >
-                    Switch to Movement Mainnet
-                  </Button>
-                )}
-                
-                {/* Show Testnet button if on Movement mainnet */}
-                {isMovementMainnet && (
-                  <Button
-                    variant="outline"
-                    onClick={() => handleSwitchNetwork("testnet")}
-                    className="w-full"
-                  >
-                    Switch to Movement Testnet
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
+          <Button
+            variant="outline"
+            onClick={() => handleSwitchNetwork("testnet")}
+            className="w-full"
+          >
+            Switch to Movement Testnet
+          </Button>
         ) : (
           <div className="text-center space-y-2 py-4">
             <p className="text-sm text-muted-foreground">
-              Please manually switch to a Movement network in your wallet:
+              Please manually switch to Movement Testnet in your wallet:
             </p>
             <div className="text-xs space-y-1">
-              <p><strong>Movement Mainnet:</strong> Chain ID 126</p>
               <p><strong>Movement Testnet:</strong> Chain ID 250</p>
+              <p className="text-muted-foreground">
+                RPC: https://testnet.movementnetwork.xyz/v1
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Automatic network switching is only available with Nightly wallet
-            </p>
           </div>
         )}
       </CardContent>

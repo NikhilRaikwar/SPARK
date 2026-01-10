@@ -24,13 +24,16 @@ export function WalletSelectionModal({ children }: WalletSelectionModalProps) {
   const { wallets, connect } = useWallet();
   const { login, authenticated } = usePrivy();
 
-  // Filter out unwanted wallets, remove duplicates, and sort with Nightly first
+  // Filter out Aptos Connect wallets that don't support custom networks (Movement Testnet)
+  // Also remove duplicates and sort with Nightly first
   const filteredWallets = wallets
     .filter((wallet) => {
       const name = wallet.name.toLowerCase();
-      return !name.includes("petra") &&
+      // Exclude Aptos Connect wallets (Google, Apple, Facebook) that don't support custom networks
+      return !name.includes("connect") &&
         !name.includes("google") &&
-        !name.includes("apple");
+        !name.includes("apple") &&
+        !name.includes("facebook");
     })
     .filter((wallet, index, self) => {
       // Remove duplicates based on wallet name
@@ -51,11 +54,11 @@ export function WalletSelectionModal({ children }: WalletSelectionModalProps) {
         const selectedWallet = allWallets.aptosWallets.find(w => w.name === walletName);
 
         if (selectedWallet?.features?.['aptos:connect']) {
-          // Use wallet-standard aptos:connect feature with network info
+          // Use wallet-standard aptos:connect feature with Movement Testnet network info
           const networkInfo = {
-            chainId: 126, // Movement Mainnet
+            chainId: 250, // Movement Testnet
             name: "custom" as const,
-            url: "https://full.mainnet.movementinfra.xyz/v1"
+            url: "https://testnet.movementnetwork.xyz/v1"
           };
 
           try {
