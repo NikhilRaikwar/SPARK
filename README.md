@@ -12,7 +12,7 @@
 
 > **PROJECT STATUS: UNDER ACTIVE DEVELOPMENT**
 > 
-> This project is currently under build due to insufficient documentation and tooling for **x402 payment integration** on Movement Network. We're submitting an MVP showcase that demonstrates the complete vision, with production-ready architecture for x402 integration once protocol support stabilizes on Movement Testnet.
+> **Currently, we do not support full x402 integration** due to insufficient documentation and unstable tooling on the Movement Network. This repository serves as an MVP showcase demonstrating the intended architecture and vision. Production-ready x402 support will be implemented once the protocol stabilizes on Movement Testnet.
 
 ---
 
@@ -130,6 +130,31 @@ Think of it as:
 - Server: Express (Custom x402 implementation)
 - Database: Supabase
 - Payment Protocol: x402plus
+## 🗺️ Roadmap
+
+### Phase 1: Spark MVP (Current)
+- [x] **Universal Wallet Support**: Integrated Aptos Wallet Adapter for Nightly, Petra, and Razor wallets.
+- [ ] **x402 Protocol Implementation**: (Paused) Established architecture for middleware but pending stable protocol support on Movement.
+- [x] **Intent-Based Architecture**: Designed the core 80/20 revenue split logic for social interactions.
+- [x] **Aesthetic Excellence**: Deployed a premium glassmorphic UI using Tailwind CSS 4 and Framer Motion.
+
+### Phase 2: Protocol Orchestration (Q1 2026)
+- [ ] **Native Move Contracts**: Transition from simple transfers to secure Move escrow modules for intents.
+- [ ] **Advanced x402 Indexing**: Develop custom indexing for the Movement Bardock Testnet to reduce verification latency.
+- [ ] **Reputation Engine**: Implementation of on-chain "Signal Scores" based on successful intent fulfillment.
+- [ ] **Dynamic Pricing**: Allow users to set custom MOVE prices for their "intent invitations."
+
+### Phase 3: Ecosystem & Content (Q2 2026)
+- [ ] **Social Graph Integration**: Connect with existing Movement-based identity protocols.
+- [ ] **Content Walls**: Extend x402 logic to gate specific developer logs, research papers, and premium posts.
+- [ ] **Creator Dashboard**: Real-time analytics on earnings, intent volume, and networking reach.
+- [ ] **SPARK SDK**: Enable other Movement developers to integrate SPARK intents into their own dApps.
+
+### Phase 4: Scaling & Mainnet (Vision)
+- [ ] **Mainnet Genesis**: Official launch on Movement Mainnet.
+- [ ] **Governance Node**: Community-led decision making on protocol fees and ecosystem grants.
+- [ ] **Mobile Portability**: Dedicated PWA/Mobile experience with native wallet deep-linking.
+- [ ] **Cross-Chain Intents**: Extending SPARK's economic friction layer to other Aptos-compatible chains.
 
 ---
 
