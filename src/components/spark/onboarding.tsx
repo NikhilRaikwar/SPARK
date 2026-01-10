@@ -21,7 +21,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useSpark } from "@/context/spark-context";
-import { usePrivyMovement } from "@/hooks/use-privy-movement";
+import { useMovement } from "@/hooks/use-movement";
 import {
   INTEREST_OPTIONS,
   PERSONALITY_QUESTIONS,
@@ -44,7 +44,7 @@ const SAMPLE_PHOTOS = [
 
 export function Onboarding() {
   const { updateProfile, createProfile } = useSpark();
-  const { address } = usePrivyMovement();
+  const { address } = useMovement();
   const [currentStep, setCurrentStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -210,8 +210,8 @@ export function Onboarding() {
                   <Label
                     key={g}
                     className={`flex items-center justify-center p-4 rounded-xl border-2 cursor-pointer transition-all ${data.gender === g
-                        ? "border-rose-500 bg-rose-500/10"
-                        : "border-white/10 hover:border-white/30 bg-white/5"
+                      ? "border-rose-500 bg-rose-500/10"
+                      : "border-white/10 hover:border-white/30 bg-white/5"
                       }`}
                   >
                     <RadioGroupItem value={g} className="sr-only" />
@@ -336,8 +336,8 @@ export function Onboarding() {
                     data.interests.includes(interest) ? "default" : "outline"
                   }
                   className={`cursor-pointer text-sm py-2 px-4 rounded-full transition-all ${data.interests.includes(interest)
-                      ? "bg-rose-500 hover:bg-rose-600 border-rose-500 shadow-lg shadow-rose-500/20"
-                      : "hover:bg-white/10 bg-white/5"
+                    ? "bg-rose-500 hover:bg-rose-600 border-rose-500 shadow-lg shadow-rose-500/20"
+                    : "hover:bg-white/10 bg-white/5"
                     }`}
                   onClick={() => toggleInterest(interest)}
                 >
@@ -359,8 +359,8 @@ export function Onboarding() {
                   <Label
                     key={g}
                     className={`flex items-center justify-center p-4 rounded-xl border-2 cursor-pointer transition-all ${data.looking_for === g
-                        ? "border-rose-500 bg-rose-500/10"
-                        : "border-white/10 hover:border-white/30 bg-white/5"
+                      ? "border-rose-500 bg-rose-500/10"
+                      : "border-white/10 hover:border-white/30 bg-white/5"
                       }`}
                   >
                     <RadioGroupItem value={g} className="sr-only" />
@@ -388,8 +388,8 @@ export function Onboarding() {
                   <Label
                     key={g.value}
                     className={`flex items-center justify-center p-4 rounded-xl border-2 cursor-pointer transition-all ${data.relationship_goals === g.value
-                        ? "border-rose-500 bg-rose-500/10"
-                        : "border-white/10 hover:border-white/30 bg-white/5"
+                      ? "border-rose-500 bg-rose-500/10"
+                      : "border-white/10 hover:border-white/30 bg-white/5"
                       }`}
                   >
                     <RadioGroupItem value={g.value} className="sr-only" />
@@ -434,8 +434,8 @@ export function Onboarding() {
                           })
                         }
                         className={`w-12 h-12 rounded-full border-2 font-bold transition-all flex items-center justify-center ${data.personality_answers[q.id] === value
-                            ? "border-rose-500 bg-rose-500 text-white scale-110 shadow-lg shadow-rose-500/30"
-                            : "border-white/10 bg-white/5 hover:border-white/30"
+                          ? "border-rose-500 bg-rose-500 text-white scale-110 shadow-lg shadow-rose-500/30"
+                          : "border-white/10 bg-white/5 hover:border-white/30"
                           }`}
                       >
                         {value}

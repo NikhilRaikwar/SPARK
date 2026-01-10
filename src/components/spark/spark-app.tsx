@@ -6,7 +6,7 @@ import { MatchesPanel } from "./matches-panel";
 import { ProfileView } from "./profile-view";
 import { Onboarding } from "./onboarding";
 import { useSpark } from "@/context/spark-context";
-import { usePrivyMovement } from "@/hooks/use-privy-movement";
+import { useMovement } from "@/hooks/use-movement";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, Wallet, Coins, ExternalLink, Zap, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import {
 
 export function SparkApp() {
   const { profile, loading } = useSpark();
-  const { isConnected, address, disconnect, balance, walletType, explorerUrl } = usePrivyMovement();
+  const { isConnected, address, disconnect, balance, walletType, explorerUrl } = useMovement();
   const [activeTab, setActiveTab] = useState("discover");
 
   const truncateAddress = (addr: string) => {
@@ -57,8 +57,8 @@ export function SparkApp() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-4 py-1.5 rounded-full text-sm font-bold transition-all whitespace-nowrap ${activeTab === tab.id
-                    ? "bg-rose-500 text-white shadow-lg shadow-rose-500/20"
-                    : "text-muted-foreground hover:bg-white/5"
+                  ? "bg-rose-500 text-white shadow-lg shadow-rose-500/20"
+                  : "text-muted-foreground hover:bg-white/5"
                   }`}
               >
                 {tab.label}
@@ -170,8 +170,8 @@ export function SparkApp() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`text-2xl p-2 rounded-full transition-all ${activeTab === tab.id
-                  ? "bg-rose-500/20 scale-110"
-                  : "opacity-50"
+                ? "bg-rose-500/20 scale-110"
+                : "opacity-50"
                 }`}
             >
               {tab.icon}

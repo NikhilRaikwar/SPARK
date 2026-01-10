@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Menu, X, User, LogOut, ExternalLink, ChevronDown, Coins, Wallet, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { usePrivyMovement } from "@/hooks/use-privy-movement";
+import { useMovement } from "@/hooks/use-movement";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +17,7 @@ import {
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { isConnected, address, disconnect, balance, walletType, explorerUrl } = usePrivyMovement();
+  const { isConnected, address, disconnect, balance, walletType, explorerUrl } = useMovement();
 
   const truncateAddress = (addr: string) => {
     return `${addr.slice(0, 6)}...${addr.slice(-4)}`;

@@ -36,20 +36,7 @@ interface ChatViewProps {
 export function ChatView({ match, onBack }: ChatViewProps) {
   const { profile } = useSpark();
   const [messages, setMessages] = useState<Message[]>([]);
-  const [newMessage, setNewMessage] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [isGeneratingOpener, setIsGeneratingOpener] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
 
   useEffect(() => {
     if (!profile?.id || !match?.id) return;
@@ -69,116 +56,7 @@ export function ChatView({ match, onBack }: ChatViewProps) {
     };
 
     fetchMessages();
-
-    const channel = supabase
-      .channel("messages")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-        },
-        (payload) => {
-          const newMsg = payload.new as Message;
-          if (
-            (newMsg.sender_id === profile.id && newMsg.receiver_id === match.id) ||
-            (newMsg.sender_id === match.id && newMsg.receiver_id === profile.id)
-          ) {
-            setMessages((prev) => [...prev, newMsg]);
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      channel.unsubscribe();
-    };
   }, [profile?.id, match?.id]);
-
-  const sendMessage = async () => {
-    if (!newMessage.trim() || !profile?.id || !match?.id) return;
-
-    setIsLoading(true);
-    const messageContent = newMessage;
-    setNewMessage("");
-
-    const { error } = await supabase.from("messages").insert({
-      sender_id: profile.id,
-      receiver_id: match.id,
-      content: messageContent,
-      match_id: match.id,
-    });
-
-    if (error) {
-      setNewMessage(messageContent);
-    }
-
-    setIsLoading(false);
-    inputRef.current?.focus();
-  };
-
-  const generateOpener = async () => {
-    if (!profile || !match) return;
-
-    setIsGeneratingOpener(true);
-
-    try {
-      const response = await fetch("/api/ai/conversation-starter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fromProfile: profile,
-          toProfile: match,
-        }),
-      });
-
-      const data = await response.json();
-      if (data.suggestions) {
-        setSuggestions(data.suggestions);
-      }
-    } catch (error) {
-      console.error("Failed to generate opener:", error);
-    } finally {
-      setIsGeneratingOpener(false);
-    }
-  };
-
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) {
-      return "Today";
-    } else if (date.toDateString() === yesterday.toDateString()) {
-      return "Yesterday";
-    }
-    return date.toLocaleDateString([], { month: "short", day: "numeric" });
-  };
-
-  const groupMessagesByDate = () => {
-    const groups: { date: string; messages: Message[] }[] = [];
-    let currentDate = "";
-
-    messages.forEach((msg) => {
-      const msgDate = formatDate(msg.created_at);
-      if (msgDate !== currentDate) {
-        currentDate = msgDate;
-        groups.push({ date: msgDate, messages: [msg] });
-      } else {
-        groups[groups.length - 1].messages.push(msg);
-      }
-    });
-
-    return groups;
-  };
 
   return (
     <div className="fixed inset-0 z-50 bg-gradient-to-br from-zinc-950 via-zinc-900 to-rose-950 flex flex-col">
@@ -219,147 +97,63 @@ export function ChatView({ match, onBack }: ChatViewProps) {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center py-12">
-            <div className="w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-rose-500/30">
-              <img
-                src={match.photos?.[0]}
-                alt={match.name}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <h3 className="text-xl font-bold mb-2">It&apos;s a Match!</h3>
-            <p className="text-muted-foreground mb-6 max-w-xs">
-              You and {match.name} have liked each other. Send a message to start
-              the conversation!
-            </p>
-            <Button
-              onClick={generateOpener}
-              disabled={isGeneratingOpener}
-              className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
-            >
-              {isGeneratingOpener ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Wand2 className="w-4 h-4 mr-2" />
-              )}
-              AI Conversation Starter
-            </Button>
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 relative">
+        <div className="absolute inset-0 bg-background/60 backdrop-blur-md z-10 flex flex-col items-center justify-center text-center p-6">
+          <div className="w-20 h-20 bg-rose-500/20 rounded-full flex items-center justify-center mb-6">
+            <Send className="w-10 h-10 text-rose-500" />
           </div>
-        ) : (
-          groupMessagesByDate().map((group) => (
-            <div key={group.date} className="space-y-3">
-              <div className="flex justify-center">
-                <span className="text-xs text-muted-foreground bg-white/5 px-3 py-1 rounded-full">
-                  {group.date}
-                </span>
-              </div>
+          <h3 className="text-3xl font-bold mb-3 bg-gradient-to-r from-rose-500 to-orange-500 bg-clip-text text-transparent">
+            Chat Feature Coming Soon
+          </h3>
+          <p className="text-muted-foreground max-w-xs leading-relaxed">
+            We&apos;re building a secure, end-to-end encrypted messaging system for Spark.
+            Stay tuned for our next update!
+          </p>
+          <div className="mt-8 flex gap-2">
+            <div className="w-2 h-2 rounded-full bg-rose-500 animate-bounce" />
+            <div className="w-2 h-2 rounded-full bg-rose-500 animate-bounce [animation-delay:-0.15s]" />
+            <div className="w-2 h-2 rounded-full bg-rose-500 animate-bounce [animation-delay:-0.3s]" />
+          </div>
+        </div>
 
-              {group.messages.map((msg, idx) => {
-                const isMine = msg.sender_id === profile?.id;
-                return (
-                  <motion.div
-                    key={msg.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.05 }}
-                    className={`flex ${isMine ? "justify-end" : "justify-start"}`}
-                  >
-                    <div
-                      className={`max-w-[75%] px-4 py-2.5 rounded-2xl ${
-                        isMine
-                          ? "bg-gradient-to-r from-rose-500 to-orange-500 text-white rounded-br-sm"
-                          : "bg-white/10 text-white rounded-bl-sm"
-                      }`}
-                    >
-                      <p className="text-sm leading-relaxed">{msg.content}</p>
-                      <p
-                        className={`text-[10px] mt-1 ${
-                          isMine ? "text-white/70" : "text-white/50"
-                        }`}
-                      >
-                        {formatTime(msg.created_at)}
-                      </p>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          ))
-        )}
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-12">
+          <div className="w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-rose-500/30">
+            <img
+              src={match.photos?.[0]}
+              alt={match.name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <h3 className="text-xl font-bold mb-2">It&apos;s a Match!</h3>
+          <p className="text-muted-foreground mb-6 max-w-xs">
+            You and {match.name} match!
+          </p>
+        </div>
         <div ref={messagesEndRef} />
       </div>
 
-      <AnimatePresence>
-        {suggestions.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className="p-3 border-t border-white/10 bg-amber-500/10"
-          >
-            <p className="text-xs text-amber-400 mb-2 flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              AI Suggestions
-            </p>
-            <div className="space-y-2">
-              {suggestions.map((suggestion, idx) => (
-                  <motion.button
-                    key={idx}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: idx * 0.1 }}
-                    onClick={() => {
-                      setNewMessage(suggestion);
-                      setSuggestions([]);
-                      inputRef.current?.focus();
-                    }}
-                    className="block w-full text-left text-sm p-2.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
-                  >
-                    {suggestion}
-                  </motion.button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="p-4 border-t border-white/10 bg-background/80 backdrop-blur-xl">
+      <div className="p-4 border-t border-white/10 bg-background/80 backdrop-blur-xl opacity-50 pointer-events-none">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
-            onClick={generateOpener}
-            disabled={isGeneratingOpener}
-            className="text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
+            disabled={true}
+            className="text-amber-400"
           >
-            {isGeneratingOpener ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <Wand2 className="w-5 h-5" />
-            )}
+            <Wand2 className="w-5 h-5" />
           </Button>
 
           <Input
-            ref={inputRef}
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-            placeholder="Type a message..."
-            className="flex-1 bg-white/5 border-white/10 h-12"
+            disabled={true}
+            placeholder="Messaging is currently disabled..."
+            className="flex-1 bg-white/5 border-white/10 h-12 cursor-not-allowed"
           />
 
           <Button
-            onClick={sendMessage}
-            disabled={!newMessage.trim() || isLoading}
-            className="h-12 w-12 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600"
+            disabled={true}
+            className="h-12 w-12 rounded-full bg-white/10"
           >
-            {isLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <Send className="w-5 h-5" />
-            )}
+            <Send className="w-5 h-5" />
           </Button>
         </div>
       </div>

@@ -1,257 +1,80 @@
-# Movement Network Connect Wallet Template
+# ⚡ SPARK: Decentralized Intent-Based Social Platform
 
-A production-ready Next.js template for building decentralized applications (dApps) on Movement Network with comprehensive wallet integration, network switching, message signing, and transaction capabilities.
+**SPARK** is a premium social and networking platform built on the **Movement Network**. It utilizes a unique "Intent-Based" matching system powered by the **x402 Payment Protocol**, ensuring every interaction is genuine and high-value.
+
+---
+
+## 📝 Submission Details
+
+### **Overview**
+Spark solves the problem of "interaction noise" in digital networking. By combining on-chain intent verification with a premium AI-assisted user experience, Spark ensures that matches are backed by genuine interest. Every 'Intent' sent requires a small MOVE token payment, which is split between the recipient and the platform.
+
+### **What We've Built**
+- **Movement Network Integration**: Full support for Movement Bardock Testnet, including native MOVE token transfers and wallet connectivity (Nightly, Petra, etc.).
+- **x402 Paywall Verification**: Implemented a standalone Express server (`x402-server.ts`) using `x402plus` middleware to protect premium content via HTTP 402 responses.
+- **Revenue Split (80/20)**: Engineered an on-chain fee mechanism where **80% of intent fees go directly to the user** and **20% are retained as platform fees**.
+- **Secure Architecture**: 
+  - Purged sensitive `.env` data from Git history using `git filter-branch`.
+  - Implemented sequential transaction processing to handle nonces/sequence numbers correctly across the split-payment flow.
+- **Modern UX/UI**: A glassmorphic, mobile-first design using Next.js 15, Tailwind CSS 4, and Framer Motion.
+
+### **The Process**
+1. **Foundation**: Forked the Movement Connect Wallet template and customized it for a social use case.
+2. **Payment Layer**: Integrated the `x402` protocol to gate premium features.
+3. **Logic Refinement**: Developed a custom hook `useMovement` to abstract complex wallet interactions and ensure transactions hit the Movement RPC instead of defaulting to Aptos Labs.
+4. **Security Cleanup**: Identified and removed leaked credentials from the repository history to ensure a clean submission.
+
+---
 
 ## ✨ Features
 
-- **🔌 Wallet Connectivity**: Support for AIP-62 compatible wallets
-- **🌐 Network Management**: Seamless switching between Movement Network mainnet and testnet
-- **✍️ Message Signing**: "Hello World" message signing with signature display
-- **💸 Token Transfers**: Native MOVE token transfer functionality (1 MOVE default)
-- **🎨 Modern UI**: Built with shadcn/ui components and Tailwind CSS
-- **📱 Responsive Design**: Mobile-first approach with beautiful microinteractions
-- **🌙 Theme Support**: Light/dark mode with system preference detection
-- **⚡ TypeScript**: Full type safety with Aptos SDK integration
+- **🔌 Multi-Wallet Support**: Connect via Petra, Nightly, or any AIP-62 compatible wallet.
+- **💸 Intent Split-Payments**: 80% to user, 20% to platform fee.
+- **🛡️ x402 Security**: API-level paywalls for premium content.
+- **🎨 Premium UI**: Dark mode, vibrant gradients, and smooth animations.
+- **📱 Responsive**: Optimized for both desktop and mobile web.
 
-## 🚀 Quick Start
+---
+
+## 🚀 Getting Started
 
 ### Prerequisites
-
-- Node.js 18+ 
-- npm, yarn, or pnpm
-- AIP-62 compatible wallet (Petra, Nightly, Martian, etc.)
+- Node.js 18+
+- A Movement Network wallet (Nightly recommended)
+- Some test MOVE tokens ([Faucet](https://faucet.movementnetwork.xyz/))
 
 ### Installation
-
-1. **Fork or clone this repository**
-   ```bash
-   git clone https://github.com/yourusername/movement-connectwallet-template.git
-   cd movement-connectwallet-template
-   ```
-
-2. **Install dependencies**
+1. Install dependencies:
    ```bash
    npm install
-   # or
-   yarn install
-   # or
-   pnpm install
    ```
 
-3. **Start the development server**
+2. Setup Environment Variables:
+   Create a `.env` file with:
+   ```env
+   NEXT_PUBLIC_MOVEMENT_PAY_TO=your_wallet_address
+   PORT=4402
+   ```
+
+3. Start the x402 Server:
+   ```bash
+   npm run server:x402
+   ```
+
+4. Start the Frontend:
    ```bash
    npm run dev
-   # or
-   yarn dev
-   # or
-   pnpm dev
    ```
 
-4. **Open your browser**
-   Navigate to [http://localhost:3000](http://localhost:3000)
+---
 
-## 🏗️ Project Structure
+## 🔧 Technical Stack
+- **Frontend**: Next.js 15 (App Router), React 19
+- **On-chain**: Aptos TS SDK, Movement Testnet
+- **Styling**: Tailwind CSS 4, Framer Motion, shadcn/ui
+- **Middleware**: Express, x402plus, CORS
 
-```
-movement-connectwallet-template/
-├── app/                          # Next.js App Router
-│   ├── globals.css              # Global styles and Tailwind CSS
-│   ├── layout.tsx               # Root layout with providers
-│   └── page.tsx                 # Main page component
-├── components/                   # React components
-│   ├── ui/                      # shadcn/ui components
-│   ├── header.tsx               # Application header
-│   ├── wallet-provider.tsx      # Aptos wallet adapter provider
-│   ├── wallet-selection-modal.tsx # Custom wallet selection modal
-│   ├── wallet-demo-content.tsx  # Main wallet interaction interface
-│   ├── switch-network.tsx       # Network switching component
-│   ├── sign-message.tsx         # Message signing functionality
-│   ├── send-transaction.tsx     # Token transfer component
-│   └── theme-toggle.tsx         # Theme switching component
-├── lib/                         # Utility functions
-├── types/                       # TypeScript type definitions
-├── hooks/                       # Custom React hooks
-└── public/                      # Static assets
-```
-
-## 🔧 Configuration
-
-### Movement Network Configuration
-
-The template is pre-configured for Movement Network with the following settings:
-
-- **Mainnet**: Chain ID 126, RPC: `https://full.mainnet.movementinfra.xyz/v1`
-- **Testnet**: Chain ID 250, RPC: `https://full.testnet.movementinfra.xyz/v1`
-
-Configuration is handled in `components/wallet-provider.tsx`:
-
-```typescript
-const aptosConfig = new AptosConfig({
-  network: Network.MAINNET,
-  fullnode: "https://full.mainnet.movementinfra.xyz/v1",
-});
-```
-
-### Environment Variables
-
-Create a `.env.local` file in the root directory for custom configurations:
-
-```env
-# Optional: Custom RPC endpoints
-NEXT_PUBLIC_MAINNET_RPC=https://full.mainnet.movementinfra.xyz/v1
-NEXT_PUBLIC_TESTNET_RPC=https://full.testnet.movementinfra.xyz/v1
-
-# Optional: Custom chain IDs
-NEXT_PUBLIC_MAINNET_CHAIN_ID=126
-NEXT_PUBLIC_TESTNET_CHAIN_ID=250
-```
-
-## 💼 Wallet Integration
-
-### Supported Wallets
-
-This template supports all AIP-62 compatible wallets:
-
-- **Petra** - Official Aptos wallet
-- **Nightly** - Multi-chain wallet with Movement Network support
-- **Martian** - Aptos ecosystem wallet
-- **Pontem** - Aptos DeFi wallet
-- **Any other AIP-62 compatible wallet**
-
-### Wallet Connection Flow
-
-1. **Click "Connect Wallet"** on the homepage
-2. **Select your wallet** from the custom modal
-3. **Approve connection** in your wallet
-4. **Start interacting** with Movement Network features
-
-### Custom Wallet Modal
-
-The template includes a custom wallet selection modal built with shadcn/ui components, giving you full control over the design and user experience without being tied to specific UI frameworks.
-
-## 🌐 Network Management
-
-### Switching Networks
-
-- **Mainnet**: Production environment with real MOVE tokens
-- **Testnet**: Development environment with test MOVE tokens
-
-The network switcher automatically:
-- Updates the application state
-- Synchronizes with your connected wallet
-- Provides visual feedback for the current network
-- Handles network-specific configurations
-
-### Network Detection
-
-The template automatically detects and displays:
-- Current network name
-- Chain ID
-- Connection status
-- Network-specific features
-
-## 🔐 Message Signing
-
-### Sign "Hello World" Message
-
-1. **Connect your wallet** to the application
-2. **Navigate to the Sign Message section**
-3. **Click "Sign Message"**
-4. **Approve the signature request** in your wallet
-5. **View the signed message and signature**
-
-This feature is perfect for:
-- Verifying wallet connectivity
-- Testing signature capabilities
-- Building authentication flows
-- Educational purposes
-
-## 💸 Token Transfers
-
-### Send MOVE Tokens
-
-1. **Ensure you have MOVE tokens** in your wallet
-2. **Enter the recipient address** (valid Movement Network address)
-3. **Confirm the 1 MOVE amount** (pre-filled for convenience)
-4. **Approve the transaction** in your wallet
-5. **Monitor transaction status** with real-time updates
-
-### Transaction Features
-
-- **Pre-filled amount**: 1 MOVE token (easily customizable)
-- **Address validation**: Ensures valid Movement Network addresses
-- **Transaction confirmation**: Clear confirmation before submission
-- **Status tracking**: Real-time updates on transaction progress
-- **Success feedback**: Toast notifications and transaction details
-
-## 🎨 UI Components
-
-### Built with shadcn/ui
-
-The template uses shadcn/ui components for a consistent, accessible, and beautiful user interface:
-
-- **Button**: Multiple variants and sizes
-- **Card**: Clean content containers
-- **Dialog**: Modal components
-- **Dropdown**: Network selection
-- **Toast**: Notification system
-- **Theme toggle**: Light/dark mode switching
-
-### Customization
-
-All components are fully customizable:
-- Modify colors and themes in `app/globals.css`
-- Customize component variants in individual component files
-- Add new components following the existing patterns
-- Override default styles with Tailwind CSS classes
-
-## 🚀 Development
-
-### Available Scripts
-
-```bash
-# Development
-npm run dev          # Start development server with Turbopack
-npm run build        # Build for production
-npm run start        # Start production server
-
-# Code Quality
-npm run lint         # Run ESLint
-npm run lint:fix     # Fix ESLint issues
-npm run format       # Format code with Prettier
-npm run format:check # Check code formatting
-```
-
-### Adding New Features
-
-1. **Create new components** in the `components/` directory
-2. **Add new pages** in the `app/` directory
-3. **Extend wallet functionality** in `components/wallet-provider.tsx`
-4. **Add new UI components** using shadcn/ui patterns
-
-
-## 🤝 Contributing
-
-1. **Fork the repository**
-2. **Create a feature branch** (`git checkout -b feature/amazing-feature`)
-3. **Commit your changes** (`git commit -m 'Add amazing feature'`)
-4. **Push to the branch** (`git push origin feature/amazing-feature`)
-5. **Open a Pull Request**
+---
 
 ## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- [Movement Network](https://movementnetwork.xyz/) for building an amazing blockchain
-- [Aptos Labs](https://aptoslabs.com/) for the excellent SDK and wallet adapter
-- [shadcn/ui](https://ui.shadcn.com/) for the beautiful component library
-- [Next.js](https://nextjs.org/) for the powerful React framework
-
-## 📞 Support
-
-- **GitHub Issues**: [Report bugs or request features](https://github.com/yourusername/movement-connectwallet-template/issues)
-- **Documentation**: Check the [Movement Network docs](https://docs.movementnetwork.xyz/)
-
-
+Licensed under the MIT License.

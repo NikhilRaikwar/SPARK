@@ -14,8 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { SparkProfile, INTENT_PRICES, MOVE_TO_USD_RATE } from "@/types/spark";
 import { useSpark } from "@/context/spark-context";
-import { usePrivyMovement } from "@/hooks/use-privy-movement";
-import { supabase } from "@/lib/supabase";
+import { useMovement } from "@/hooks/use-movement";
 
 interface IntentPaymentModalProps {
   isOpen: boolean;
@@ -30,18 +29,16 @@ export function IntentPaymentModal({
   targetProfile,
   onSuccess,
 }: IntentPaymentModalProps) {
-  const { address, signMovementTransaction, rpcUrl, indexerUrl } = usePrivyMovement();
+  const { address, signAndSubmitMovementTransaction, rpcUrl, indexerUrl } = useMovement();
   const { sendIntent } = useSpark();
   const [selectedTier, setSelectedTier] = useState<keyof typeof INTENT_PRICES>("standard");
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Configure Aptos client for Movement Testnet (Chain ID: 250)
-  // Uses MOVE tokens from Movement Testnet
   const aptosConfig = new AptosConfig({
     network: Network.CUSTOM,
-    fullnode: rpcUrl, // Movement Testnet RPC: https://testnet.movementnetwork.xyz/v1
-    indexer: indexerUrl, // Movement Testnet Indexer: https://hasura.testnet.movementnetwork.xyz/v1/graphql
+    fullnode: rpcUrl,
+    indexer: indexerUrl,
   });
   const aptos = new Aptos(aptosConfig);
 
@@ -80,9 +77,8 @@ export function IntentPaymentModal({
       const moveAmount = tiers.find((t) => t.key === selectedTier)!.move;
       const totalOctas = Math.floor(moveAmount * 100000000);
 
-      // Calculate split: 20% Fee to Platform, 80% to User
-      const platformFeePart = Math.floor(totalOctas * 0.20); // 20% Platform Fee
-      const userPart = totalOctas - platformFeePart; // Remaining 80% to User
+      const platformFeePart = Math.floor(totalOctas * 0.20);
+      const userPart = totalOctas - platformFeePart;
 
       const padAddress = (addr: string) => {
         if (!addr) return "";
@@ -96,49 +92,26 @@ export function IntentPaymentModal({
       const platformAddress = padAddress(process.env.NEXT_PUBLIC_MOVEMENT_PAY_TO || "");
       const targetAddress = padAddress(targetProfile.wallet_address);
 
-      // We handle transactions one after another to avoid sequence number issues
-
       // 1. Transfer "Rest of the money" to Target User (80%)
-      const userTx = await aptos.transaction.build.simple({
-        sender: address,
-        data: {
-          function: "0x1::aptos_account::transfer",
-          functionArguments: [targetAddress, userPart],
-        },
+      const userTxRes = await signAndSubmitMovementTransaction({
+        function: "0x1::aptos_account::transfer",
+        functionArguments: [targetAddress, userPart],
       });
 
-      const signedUserTx = await signMovementTransaction(userTx);
-      const userTxResult = await aptos.transaction.submit.simple({
-        transaction: userTx,
-        senderAuthenticator: signedUserTx.authenticator,
-      });
-
-      // Wait for user payment to confirm first
-      await aptos.waitForTransaction({ transactionHash: userTxResult.hash });
+      await aptos.waitForTransaction({ transactionHash: userTxRes.hash });
 
       // 2. Transfer "Fees" to Platform (20%)
-      const platformTx = await aptos.transaction.build.simple({
-        sender: address,
-        data: {
-          function: "0x1::aptos_account::transfer",
-          functionArguments: [platformAddress, platformFeePart],
-        },
+      const platformTxRes = await signAndSubmitMovementTransaction({
+        function: "0x1::aptos_account::transfer",
+        functionArguments: [platformAddress, platformFeePart],
       });
 
-      const signedPlatformTx = await signMovementTransaction(platformTx);
-      const platformRes = await aptos.transaction.submit.simple({
-        transaction: platformTx,
-        senderAuthenticator: signedPlatformTx.authenticator,
-      });
+      await aptos.waitForTransaction({ transactionHash: platformTxRes.hash });
 
-      // Wait for platform fee to confirm
-      await aptos.waitForTransaction({ transactionHash: platformRes.hash });
-
-      // Store both hashes in Supabase
       await sendIntent(
         targetProfile.id,
         tiers.find((t) => t.key === selectedTier)!.price,
-        `${userTxResult.hash},${platformRes.hash}`
+        `${userTxRes.hash},${platformTxRes.hash}`
       );
 
       onSuccess();
@@ -146,8 +119,8 @@ export function IntentPaymentModal({
     } catch (err: unknown) {
       let errorMessage = "Payment failed. Please try again.";
       if (err instanceof Error) {
-        if (err.message.includes("account_not_found")) {
-          errorMessage = "Account not found on-chain. Please use the Faucet link in the header to fund your wallet with MOVE tokens first!";
+        if (err.message.includes("400")) {
+          errorMessage = "Network mismatch. Please ensure your wallet is set to 'Movement Testnet' (Bardock).";
         } else {
           errorMessage = err.message;
         }
@@ -242,7 +215,7 @@ export function IntentPaymentModal({
         </div>
 
         <p className="text-xs text-center text-muted-foreground mt-2">
-          50% goes to {targetProfile.name}, 50% to platform
+          80% goes to {targetProfile.name}, 20% to platform fee
         </p>
       </DialogContent>
     </Dialog>

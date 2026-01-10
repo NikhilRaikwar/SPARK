@@ -1,24 +1,29 @@
 "use client";
 
 import { useWallet } from "@aptos-labs/wallet-adapter-react";
-import { usePrivy, useWallets } from "@privy-io/react-auth";
 import {
   Aptos,
   AptosConfig,
   Network,
+  InputGenerateTransactionPayloadData,
 } from "@aptos-labs/ts-sdk";
 import { useMemo, useState, useEffect } from "react";
 
 const MOVEMENT_TESTNET_RPC = "https://testnet.movementnetwork.xyz/v1";
 const MOVEMENT_TESTNET_INDEXER = "https://hasura.testnet.movementnetwork.xyz/v1/graphql";
 
-export function usePrivyMovement() {
-  const { account, signTransaction, connected: nativeConnected, disconnect: nativeDisconnect } = useWallet();
-  const { authenticated, user, logout: privyLogout } = usePrivy();
-  const { wallets } = useWallets();
+export function useMovement() {
+  const {
+    account,
+    signTransaction,
+    signAndSubmitTransaction,
+    connected,
+    disconnect
+  } = useWallet();
+
   const [balance, setBalance] = useState<string | null>(null);
 
-  const isConnected = useMemo(() => nativeConnected || authenticated, [nativeConnected, authenticated]);
+  const isConnected = connected;
 
   const padAddress = (addr: string) => {
     if (!addr) return null;
@@ -30,18 +35,14 @@ export function usePrivyMovement() {
   };
 
   const address = useMemo(() => {
-    let rawAddress = null;
-    if (authenticated && user?.wallet?.address) rawAddress = user.wallet.address;
-    else if (nativeConnected && account?.address) rawAddress = account.address.toString();
-
-    return padAddress(rawAddress as string);
-  }, [authenticated, user, nativeConnected, account]);
+    if (connected && account?.address) return padAddress(account.address.toString());
+    return null;
+  }, [connected, account]);
 
   const walletType = useMemo(() => {
-    if (authenticated) return "Privy Embedded";
-    if (nativeConnected) return "Movement Native";
+    if (connected) return "Movement Native";
     return null;
-  }, [authenticated, nativeConnected]);
+  }, [connected]);
 
   const aptosConfig = new AptosConfig({
     network: Network.CUSTOM,
@@ -53,7 +54,6 @@ export function usePrivyMovement() {
   const fetchBalance = async () => {
     if (!address) return;
     try {
-      // Primary method: Account Coins Data
       const resources = await aptos.getAccountCoinsData({ accountAddress: address });
       const moveCoin = resources.find(coin =>
         coin.asset_type === "0x1::aptos_coin::AptosCoin" ||
@@ -63,7 +63,6 @@ export function usePrivyMovement() {
       if (moveCoin) {
         setBalance((moveCoin.amount / 100000000).toFixed(2));
       } else {
-        // Fallback: Check Account Resource directly
         try {
           const resource = await aptos.getAccountResource({
             accountAddress: address,
@@ -84,30 +83,27 @@ export function usePrivyMovement() {
   useEffect(() => {
     if (address) {
       fetchBalance();
-      const interval = setInterval(fetchBalance, 10000); // Update every 10s
+      const interval = setInterval(fetchBalance, 10000);
       return () => clearInterval(interval);
     }
   }, [address]);
 
-  const disconnect = async () => {
-    if (nativeConnected) await nativeDisconnect();
-    if (authenticated) await privyLogout();
-  };
-
-  const signMovementTransaction = async (transaction: any) => {
-    if (nativeConnected) {
-      const signed = await signTransaction(transaction);
-      return signed;
+  const signAndSubmitMovementTransaction = async (data: InputGenerateTransactionPayloadData) => {
+    if (connected && address) {
+      try {
+        const response = await signAndSubmitTransaction({
+          data: data,
+        });
+        return response;
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.includes("rejected")) {
+          throw new Error("Transaction rejected by user.");
+        }
+        throw error;
+      }
     }
 
-    if (authenticated && user?.wallet) {
-      const embeddedWallet = wallets.find((w) => w.walletClientType === 'privy');
-      if (!embeddedWallet) throw new Error("No Privy embedded wallet found");
-
-      throw new Error("Privy embedded wallet signing for Movement is currently experimental. Please use a native Movement wallet for transaction signing.");
-    }
-
-    throw new Error("No wallet connected");
+    throw new Error("No wallet connected. Please connect your Movement wallet (Nightly, Petra, etc.)");
   };
 
   return {
@@ -116,8 +112,9 @@ export function usePrivyMovement() {
     walletType,
     balance,
     disconnect,
-    signMovementTransaction,
-    network: Network.TESTNET,
+    signTransaction,
+    signAndSubmitMovementTransaction,
+    network: Network.CUSTOM,
     rpcUrl: MOVEMENT_TESTNET_RPC,
     indexerUrl: MOVEMENT_TESTNET_INDEXER,
     explorerUrl: "https://explorer.movementnetwork.xyz/?network=bardock+testnet"
