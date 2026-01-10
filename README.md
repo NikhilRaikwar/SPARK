@@ -1,4 +1,10 @@
-# ⚡ SPARK: Decentralized Intent-Based Social Platform
+# ⚡ SPARK: Intent-Based Social Platform on Movement Network
+
+📌 **PROJECT STATUS: UNDER ACTIVE DEVELOPMENT**
+
+⚠️ **Important Note**: This project is currently under build due to insufficient documentation and tooling for x402 payment integration on Movement Network. We're submitting an MVP showcase that demonstrates the complete vision, with production-ready architecture for x402 integration once protocol support stabilizes on Movement Testnet.
+
+---
 
 **SPARK** is a premium social and networking platform built on the **Movement Network**. It utilizes a unique "Intent-Based" matching system powered by the **x402 Payment Protocol**, ensuring every interaction is genuine and high-value.
 
