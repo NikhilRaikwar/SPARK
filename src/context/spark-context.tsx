@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useWallet } from "@aptos-labs/wallet-adapter-react";
 import { usePrivy } from "@privy-io/react-auth";
-import { supabase, Profile } from "@/lib/supabase";
+import { supabase, Profile, Notification } from "@/lib/supabase";
 import { SparkProfile } from "@/types/spark";
 
 interface SparkContextType {
@@ -18,11 +18,13 @@ interface SparkContextType {
   profiles: SparkProfile[];
   matches: SparkProfile[];
   intents: { profile: SparkProfile; amount: number; created_at: string }[];
+  notifications: Notification[];
   loading: boolean;
   fetchProfile: () => Promise<void>;
   fetchProfiles: (ignoreSwipes?: boolean) => Promise<void>;
   fetchMatches: () => Promise<void>;
   fetchIntents: () => Promise<void>;
+  fetchNotifications: () => Promise<void>;
   updateProfile: (data: Partial<SparkProfile>) => Promise<void>;
   createProfile: (walletAddress: string) => Promise<void>;
   recordSwipe: (
@@ -30,6 +32,16 @@ interface SparkContextType {
     direction: "left" | "right" | "super"
   ) => Promise<void>;
   sendIntent: (toUserId: string, amount: number, txHash: string) => Promise<void>;
+  createNotification: (
+    userId: string,
+    type: "like" | "match" | "intent" | "message",
+    title: string,
+    message?: string,
+    fromUserId?: string,
+    relatedMatchId?: string,
+    relatedIntentId?: string
+  ) => Promise<void>;
+  markNotificationRead: (notificationId: string) => Promise<void>;
   shuffleProfiles: () => void;
 }
 
@@ -44,6 +56,7 @@ export function SparkProvider({ children }: { children: ReactNode }) {
   const [intents, setIntents] = useState<
     { profile: SparkProfile; amount: number; created_at: string }[]
   >([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
 
   const padAddress = (addr: string | null) => {
@@ -96,9 +109,14 @@ export function SparkProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // Create profile with wallet address stored from Movement network
     const { data, error } = await supabase
       .from("profiles")
-      .insert({ wallet_address: paddedAddress })
+      .insert({ 
+        wallet_address: paddedAddress,
+        verified: false,
+        onboarding_complete: false
+      })
       .select()
       .single();
 
@@ -118,6 +136,7 @@ export function SparkProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // Update profile directly in Supabase - this makes it immediately available
     const { data, error } = await supabase
       .from("profiles")
       .update({ ...updates, updated_at: new Date().toISOString() })
@@ -132,6 +151,14 @@ export function SparkProvider({ children }: { children: ReactNode }) {
 
     if (data && !error) {
       setProfile(data as SparkProfile);
+      // After updating profile, refresh the profiles list to include new profile
+      // This ensures the profile is immediately visible to everyone
+      if (updates.onboarding_complete) {
+        // Small delay to ensure database is updated
+        setTimeout(() => {
+          fetchProfiles(true); // Fetch all profiles including this one
+        }, 500);
+      }
     }
   };
 
@@ -142,6 +169,7 @@ export function SparkProvider({ children }: { children: ReactNode }) {
   const fetchProfiles = async (ignoreSwipes: boolean = false) => {
     if (!profile?.id) return;
 
+    // Always fetch directly from Supabase database
     let swipedIds = [profile.id];
 
     if (!ignoreSwipes) {
@@ -155,23 +183,32 @@ export function SparkProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    // Build query to fetch all profiles directly from Supabase
     let query = supabase
       .from("profiles")
       .select("*")
-      .eq("onboarding_complete", true)
-      .not("id", "in", `(${swipedIds.join(",")})`)
-      .limit(100); // Increased limit for better variety
+      .eq("onboarding_complete", true) // Only show completed profiles
+      .neq("id", profile.id); // Exclude self
 
+    // Only filter by swiped if not ignoring swipes
+    if (!ignoreSwipes && swipedIds.length > 1) {
+      query = query.not("id", "in", `(${swipedIds.join(",")})`);
+    }
+
+    // Apply gender filter if specified
     if (profile.looking_for && profile.looking_for !== "everyone") {
       query = query.eq("gender", profile.looking_for);
     }
 
-    const { data, error } = await query;
+    // Always fetch fresh from database - no caching
+    const { data, error } = await query.order("created_at", { ascending: false });
 
     if (data && !error) {
-      // Shuffle the results immediately
+      // Shuffle the results for variety
       const shuffled = (data as SparkProfile[]).sort(() => Math.random() - 0.5);
       setProfiles(shuffled);
+    } else if (error) {
+      console.error("Error fetching profiles from Supabase:", error);
     }
   };
 
@@ -240,13 +277,27 @@ export function SparkProvider({ children }: { children: ReactNode }) {
   ) => {
     if (!profile?.id) return;
 
+    // Record the swipe
     await supabase.from("swipes").insert({
       swiper_id: profile.id,
       swiped_id: swipedId,
       direction,
     });
 
+    // If user liked (right or super), create notification for the liked user
     if (direction === "right" || direction === "super") {
+      // Create notification for the liked user
+      await createNotification(
+        swipedId,
+        "like",
+        `${profile.name} liked you!`,
+        direction === "super" 
+          ? `${profile.name} super liked you! Check out their profile.`
+          : `${profile.name} liked you. Swipe right to match!`,
+        profile.id
+      );
+
+      // Check for mutual swipe (match)
       const { data: mutualSwipe } = await supabase
         .from("swipes")
         .select("*")
@@ -256,11 +307,40 @@ export function SparkProvider({ children }: { children: ReactNode }) {
         .single();
 
       if (mutualSwipe) {
-        await supabase.from("matches").insert({
-          user1_id: profile.id,
-          user2_id: swipedId,
-          compatibility_score: 85,
-        });
+        // Create match
+        const { data: matchData } = await supabase
+          .from("matches")
+          .insert({
+            user1_id: profile.id,
+            user2_id: swipedId,
+            compatibility_score: 85,
+          })
+          .select()
+          .single();
+
+        if (matchData) {
+          // Create match notifications for both users
+          await createNotification(
+            swipedId,
+            "match",
+            `It's a match with ${profile.name}!`,
+            `You both liked each other! Start a conversation.`,
+            profile.id,
+            matchData.id
+          );
+
+          await createNotification(
+            profile.id,
+            "match",
+            `It's a match with ${mutualSwipe.swiper_id}!`,
+            `You both liked each other! Start a conversation.`,
+            swipedId,
+            matchData.id
+          );
+
+          // Refresh matches
+          fetchMatches();
+        }
       }
     }
 
@@ -270,13 +350,77 @@ export function SparkProvider({ children }: { children: ReactNode }) {
   const sendIntent = async (toUserId: string, amount: number, txHash: string) => {
     if (!profile?.id) return;
 
-    await supabase.from("match_intents").insert({
-      from_user_id: profile.id,
-      to_user_id: toUserId,
-      amount,
-      tx_hash: txHash,
-      status: "pending",
+    const { data: intentData } = await supabase
+      .from("match_intents")
+      .insert({
+        from_user_id: profile.id,
+        to_user_id: toUserId,
+        amount,
+        tx_hash: txHash,
+        status: "pending",
+      })
+      .select()
+      .single();
+
+    if (intentData) {
+      // Create notification for the target user
+      await createNotification(
+        toUserId,
+        "intent",
+        `${profile.name} sent you an intent signal!`,
+        `${profile.name} paid $${amount.toFixed(2)} to show interest. They're serious about connecting!`,
+        profile.id,
+        undefined,
+        intentData.id
+      );
+    }
+  };
+
+  const createNotification = async (
+    userId: string,
+    type: "like" | "match" | "intent" | "message",
+    title: string,
+    message?: string,
+    fromUserId?: string,
+    relatedMatchId?: string,
+    relatedIntentId?: string
+  ) => {
+    await supabase.from("notifications").insert({
+      user_id: userId,
+      from_user_id: fromUserId || null,
+      type,
+      title,
+      message: message || null,
+      related_match_id: relatedMatchId || null,
+      related_intent_id: relatedIntentId || null,
+      read: false,
     });
+  };
+
+  const fetchNotifications = async () => {
+    if (!profile?.id) return;
+
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("*")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (data && !error) {
+      setNotifications(data);
+    }
+  };
+
+  const markNotificationRead = async (notificationId: string) => {
+    await supabase
+      .from("notifications")
+      .update({ read: true })
+      .eq("id", notificationId);
+
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
+    );
   };
 
   useEffect(() => {
@@ -290,9 +434,27 @@ export function SparkProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (profile?.onboarding_complete) {
+      // Always fetch profiles directly from Supabase when profile is ready
       fetchProfiles();
       fetchMatches();
       fetchIntents();
+      fetchNotifications();
+      
+      // Set up polling to refresh profiles from database every 15 seconds
+      // This ensures new profiles are immediately visible
+      const profileInterval = setInterval(() => {
+        fetchProfiles();
+      }, 15000);
+      
+      // Set up polling for notifications every 10 seconds
+      const notificationInterval = setInterval(() => {
+        fetchNotifications();
+      }, 10000);
+
+      return () => {
+        clearInterval(profileInterval);
+        clearInterval(notificationInterval);
+      };
     }
   }, [profile?.onboarding_complete, profile?.id]);
 
@@ -303,15 +465,19 @@ export function SparkProvider({ children }: { children: ReactNode }) {
         profiles,
         matches,
         intents,
+        notifications,
         loading,
         fetchProfile,
         fetchProfiles,
         fetchMatches,
         fetchIntents,
+        fetchNotifications,
         updateProfile,
         createProfile,
         recordSwipe,
         sendIntent,
+        createNotification,
+        markNotificationRead,
         shuffleProfiles,
       }}
     >

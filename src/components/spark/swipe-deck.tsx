@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { SwipeCard } from "./swipe-card";
 import { IntentPaymentModal } from "./intent-payment-modal";
 import { useSpark } from "@/context/spark-context";
@@ -10,9 +10,17 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 export function SwipeDeck() {
-  const { profiles, recordSwipe, fetchProfiles, shuffleProfiles } = useSpark();
+  const { profiles, recordSwipe, fetchProfiles, profile } = useSpark();
   const [intentModalOpen, setIntentModalOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<SparkProfile | null>(null);
+
+  // Fetch profiles directly from Supabase whenever component mounts or profile changes
+  useEffect(() => {
+    if (profile?.onboarding_complete) {
+      // Always fetch fresh from Supabase database
+      fetchProfiles();
+    }
+  }, [profile?.id, profile?.onboarding_complete]);
 
   const handleSwipe = async (
     profile: SparkProfile,
@@ -50,11 +58,14 @@ export function SwipeDeck() {
           preferences.
         </p>
         <Button
-          onClick={() => fetchProfiles()}
+          onClick={() => {
+            fetchProfiles(true);
+            toast.success("Refreshing from database...");
+          }}
           className="bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600"
         >
           <RefreshCw className="w-4 h-4 mr-2" />
-          Refresh Profiles
+          Refresh from Database
         </Button>
       </div>
     );
@@ -71,14 +82,14 @@ export function SwipeDeck() {
           size="sm"
           onClick={() => {
             fetchProfiles(true);
-            toast.success("Profiles refreshed!", {
-              description: "Showing everyone again.",
+            toast.success("Refreshing from Supabase...", {
+              description: "Fetching latest profiles from database.",
             });
           }}
           className="text-muted-foreground hover:text-white hover:bg-white/10 transition-all rounded-full"
         >
           <RefreshCw className="w-4 h-4 mr-2" />
-          Refresh
+          Refresh from DB
         </Button>
       </div>
 

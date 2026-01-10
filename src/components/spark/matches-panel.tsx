@@ -11,22 +11,59 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { SparkProfile } from "@/types/spark";
 import { ChatView } from "./chat-view";
+import { NotificationsPanel } from "./notifications-panel";
 
 export function MatchesPanel() {
-  const { matches, intents, fetchIntents, fetchMatches } = useSpark();
+  const { profile, matches, intents, fetchIntents, fetchMatches, notifications } = useSpark();
   const [selectedMatch, setSelectedMatch] = useState<SparkProfile | null>(null);
+  const [activeView, setActiveView] = useState<"matches" | "notifications">("matches");
 
   const handleAcceptIntent = async (intentProfile: { profile: SparkProfile; amount: number }) => {
-    await supabase
+    if (!profile?.id) return;
+
+    // Update intent status
+    const { data: intentData } = await supabase
       .from("match_intents")
       .update({ status: "accepted" })
-      .eq("from_user_id", intentProfile.profile.id);
+      .eq("from_user_id", intentProfile.profile.id)
+      .eq("to_user_id", profile.id)
+      .select()
+      .single();
 
-    await supabase.from("matches").insert({
-      user1_id: intentProfile.profile.id,
-      user2_id: intentProfile.profile.id,
-      compatibility_score: 90,
-    });
+    // Create match
+    const { data: matchData } = await supabase
+      .from("matches")
+      .insert({
+        user1_id: intentProfile.profile.id,
+        user2_id: profile.id,
+        compatibility_score: 90,
+      })
+      .select()
+      .single();
+
+    if (matchData && intentData) {
+      // Create match notifications for both users
+      await supabase.from("notifications").insert([
+        {
+          user_id: intentProfile.profile.id,
+          from_user_id: profile.id,
+          type: "match",
+          title: `It's a match with ${profile.name}!`,
+          message: `You both liked each other! Start a conversation.`,
+          related_match_id: matchData.id,
+          read: false,
+        },
+        {
+          user_id: profile.id,
+          from_user_id: intentProfile.profile.id,
+          type: "match",
+          title: `It's a match with ${intentProfile.profile.name}!`,
+          message: `You both liked each other! Start a conversation.`,
+          related_match_id: matchData.id,
+          read: false,
+        },
+      ]);
+    }
 
     toast.success(`You accepted ${intentProfile.profile.name}'s intent!`, {
       description: "You can now chat with them.",
@@ -62,8 +99,43 @@ export function MatchesPanel() {
     return <ChatView match={selectedMatch} onBack={() => setSelectedMatch(null)} />;
   }
 
+  const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* View Toggle */}
+      <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
+        <button
+          onClick={() => setActiveView("matches")}
+          className={`flex-1 px-4 py-2 rounded-lg text-sm font-bold transition-all ${
+            activeView === "matches"
+              ? "bg-rose-500 text-white shadow-lg shadow-rose-500/20"
+              : "text-muted-foreground hover:bg-white/5"
+          }`}
+        >
+          Matches
+        </button>
+        <button
+          onClick={() => setActiveView("notifications")}
+          className={`flex-1 px-4 py-2 rounded-lg text-sm font-bold transition-all relative ${
+            activeView === "notifications"
+              ? "bg-rose-500 text-white shadow-lg shadow-rose-500/20"
+              : "text-muted-foreground hover:bg-white/5"
+          }`}
+        >
+          Notifications
+          {unreadNotificationsCount > 0 && (
+            <Badge className="absolute -top-1 -right-1 w-5 h-5 p-0 flex items-center justify-center bg-rose-500 text-white text-xs">
+              {unreadNotificationsCount}
+            </Badge>
+          )}
+        </button>
+      </div>
+
+      {activeView === "notifications" ? (
+        <NotificationsPanel />
+      ) : (
+        <div className="space-y-8">
       {intents.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -252,6 +324,8 @@ export function MatchesPanel() {
           </div>
         )}
       </motion.div>
+      </div>
+      )}
     </div>
   );
 }

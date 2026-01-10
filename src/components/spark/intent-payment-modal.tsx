@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { SparkProfile, INTENT_PRICES, MOVE_TO_USD_RATE } from "@/types/spark";
 import { useSpark } from "@/context/spark-context";
 import { usePrivyMovement } from "@/hooks/use-privy-movement";
+import { supabase } from "@/lib/supabase";
 
 interface IntentPaymentModalProps {
   isOpen: boolean;
@@ -35,10 +36,12 @@ export function IntentPaymentModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Configure Aptos client for Movement Testnet (Chain ID: 250)
+  // Uses MOVE tokens from Movement Testnet
   const aptosConfig = new AptosConfig({
     network: Network.CUSTOM,
-    fullnode: rpcUrl,
-    indexer: indexerUrl,
+    fullnode: rpcUrl, // Movement Testnet RPC: https://testnet.movementnetwork.xyz/v1
+    indexer: indexerUrl, // Movement Testnet Indexer: https://hasura.testnet.movementnetwork.xyz/v1/graphql
   });
   const aptos = new Aptos(aptosConfig);
 
@@ -91,27 +94,31 @@ export function IntentPaymentModal({
       const platformAddress = padAddress(process.env.NEXT_PUBLIC_MOVEMENT_PAY_TO || "");
       const targetAddress = padAddress(targetProfile.wallet_address);
 
-      // 1. Transfer to User
+      // x402 Payment Flow - Using MOVE tokens from Movement Testnet
+      // 50% goes to the target user, 50% to platform
+      // Both transactions use Movement Testnet MOVE tokens
+
+      // 1. Transfer MOVE tokens to Target User (50% of payment)
       const userTx = await aptos.transaction.build.simple({
         sender: address,
         data: {
-          function: "0x1::aptos_account::transfer",
-          functionArguments: [targetAddress, userPart],
+          function: "0x1::aptos_account::transfer", // Standard Aptos transfer function
+          functionArguments: [targetAddress, userPart], // Amount in octas (1 MOVE = 10^8 octas)
         },
       });
 
       const signedUserTx = await signMovementTransaction(userTx);
-      await aptos.transaction.submit.simple({
+      const userTxResult = await aptos.transaction.submit.simple({
         transaction: userTx,
         senderAuthenticator: signedUserTx.authenticator,
       });
 
-      // 2. Transfer to Platform
+      // 2. Transfer MOVE tokens to Platform (50% of payment)
       const platformTx = await aptos.transaction.build.simple({
         sender: address,
         data: {
-          function: "0x1::aptos_account::transfer",
-          functionArguments: [platformAddress, platformPart],
+          function: "0x1::aptos_account::transfer", // Standard Aptos transfer function
+          functionArguments: [platformAddress, platformPart], // Amount in octas
         },
       });
 
@@ -121,12 +128,17 @@ export function IntentPaymentModal({
         senderAuthenticator: signedPlatformTx.authenticator,
       });
 
+      // Wait for both transactions to be confirmed on Movement Testnet
       await aptos.waitForTransaction({ transactionHash: platformRes.hash });
-
+      await aptos.waitForTransaction({ transactionHash: userTxResult.hash });
+      
+      // Store x402 payment details with both transaction hashes
+      // Format: userTxHash,platformTxHash
+      // Both transactions are on Movement Testnet using MOVE tokens
       await sendIntent(
         targetProfile.id,
         tiers.find((t) => t.key === selectedTier)!.price,
-        platformRes.hash
+        `${userTxResult.hash},${platformRes.hash}` // Store both transaction hashes for tracking
       );
 
       onSuccess();
