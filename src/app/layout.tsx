@@ -9,6 +9,7 @@ import { SparkProvider } from "@/context/spark-context";
 import { VisualEditsMessenger } from "orchids-visual-edits";
 import ErrorReporter from "@/components/ErrorReporter";
 import Script from "next/script";
+import { Analytics } from "@vercel/analytics/next";
 
 const sora = Sora({
   variable: "--font-sora",
@@ -64,6 +65,7 @@ export default function RootLayout({
           </WalletProvider>
         </ThemeProvider>
         <VisualEditsMessenger />
+        <Analytics />
       </body>
     </html>
   );
